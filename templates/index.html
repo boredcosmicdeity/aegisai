@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Firewall Dashboard</title>
+    <style>
+        body { font-family: Segoe UI, sans-serif; margin: 0; background-color: #f0f2f5; }
+        .container { display: flex; height: 100vh; }
+        .panel { flex: 1; margin: 10px; background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; flex-direction: column; }
+        h2 { text-align: center; color: #1c1e21; border-bottom: 1px solid #ddd; padding: 10px; margin-top: 10px; }
+        .log-box { flex-grow: 1; overflow-y: auto; padding: 10px; font-family: Consolas, monospace; font-size: 13px; }
+        .alert-item { padding: 8px; border-bottom: 1px solid #ffeeba; display: flex; justify-content: space-between; align-items: center; }
+        .btn { border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; color: white; margin-left: 5px; }
+        .block-btn { background-color: #dc3545; }
+        .allow-btn { background-color: #28a745; }
+        #status { text-align: center; padding: 10px; background-color: #e9ecef; border-top: 1px solid #ddd; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="panel">
+            <h2>Live Packet Capture</h2><div class="log-box" id="all-packets"></div>
+        </div>
+        <div class="panel">
+            <h2>🚨 Malicious Alerts</h2><div class="log-box" id="alerts"></div>
+        </div>
+    </div>
+    <div id="status">Status: Connecting...</div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const socket = io();
+            const allPacketsLog = document.getElementById('all-packets');
+            const alertsLog = document.getElementById('alerts');
+            const statusDiv = document.getElementById('status');
+
+            socket.on('connect', () => statusDiv.textContent = 'Status: Connected ✅');
+            socket.on('new_packet', msg => {
+                const item = document.createElement('div');
+                item.textContent = msg.data;
+                allPacketsLog.appendChild(item);
+                allPacketsLog.scrollTop = allPacketsLog.scrollHeight;
+            });
+            socket.on('block_status', msg => statusDiv.textContent = `Status: ${msg.status}`);
+
+            socket.on('new_alert', msg => {
+                const item = document.createElement('div');
+                item.className = 'alert-item';
+                const text = document.createElement('span');
+                text.textContent = msg.summary;
+                const controls = document.createElement('div');
+                
+                const blockBtn = document.createElement('button');
+                blockBtn.className = 'btn block-btn';
+                blockBtn.textContent = 'Block';
+                blockBtn.onclick = () => {
+                    socket.emit('block_ip', {ip: msg.ip});
+                    socket.emit('user_feedback', {features: msg.features, decision: 1});
+                    controls.innerHTML = '<span>Logged</span>';
+                };
+
+                const allowBtn = document.createElement('button');
+                allowBtn.className = 'btn allow-btn';
+                allowBtn.textContent = 'Allow';
+                allowBtn.onclick = () => {
+                    socket.emit('user_feedback', {features: msg.features, decision: 0});
+                    controls.innerHTML = '<span>Logged</span>';
+                };
+                
+                controls.append(blockBtn, allowBtn);
+                item.append(text, controls);
+                alertsLog.appendChild(item);
+                alertsLog.scrollTop = alertsLog.scrollHeight;
+            });
+        });
+    </script>
+</body>
+</html>
